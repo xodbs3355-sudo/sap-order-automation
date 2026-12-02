@@ -9,13 +9,16 @@
          (시행품의 미완료 테스트 데이터일 때만 "시행품의 먼저" 경고 팝업이 뜨며, 그건 무시)
     4. 작성 화면 입력(TAB02):
          - 공사기간 시작/종료(IT_207-SGSYMD / EGSYMD) : "YYYY.MM.DD"
-         - 공사개요(IT_207-GEYO)   : "PE 63A {연장}M 인입공급관"  (63A 고정, 연장 가변)
+         - 공사개요(IT_207-GEYO)   : "PE 63A {연장}M 인입공급관(기존관 PLP|PE)"
+                                     (63A 고정, 연장 가변, 기존관은 PLP 여부로 판정)
          - 특기사항(IT_207-SPCTH1~5):
              1. 폐기물 물량 5ton이상 예상 시 사전신고 필수
              2. 산업안전보건관리비 : {금액}원(VAT 별도)     ← ZMEC0210에서 읽은 값
              3. SHE/기본안전수칙/시방서 준수(설계변경 시 협의요청 필수)
-             4. 공사서류 제출기한 준수(준공일로부터 10일)
-             5. 준공서류 3회 반려 시 차기입찰 제한
+             4. 공사서류 제출기한 준수(준공일로부터 10일), 준공서류 3회 반려 시 차기입찰 제한
+             5. 도로재질 : {ASP|CONC} / 점용료 : {부과|면제|사유지} / 신청수수료 : {포함|미포함}
+                ← 발주정보 행. 준공서류 검토 프로그램이 발주서에서 읽어 가는 용도.
+                  점용료·신청수수료 판정은 ZMEC0210 과 같은 규칙(사유지/면제기준)을 쓴다.
     5. 저장(tbar[1]/btn[13]) → "예"
     6. TSRM 발송(tbar[1]/btn[38]) → "예"   ※ 테스트/건너뜀이면 생략
     7. 정상 처리 여부(상태바) 확인
@@ -27,6 +30,7 @@
 """
 
 from sap import connector
+from config_manager import ConfigManager
 
 # ── 조회 화면 ──────────────────────────────────────────────
 SEL_GYGUB = "wnd[0]/usr/ctxtSO_GYGUB-LOW"      # 발주구분 (20 고정)
@@ -47,11 +51,12 @@ BTN_SAVE = "wnd[0]/tbar[1]/btn[13]"            # 저장
 BTN_TSRM = "wnd[0]/tbar[1]/btn[38]"            # TSRM 발송
 POP_YES = "wnd[1]/usr/btnSPOP-OPTION1"         # "예"
 
-# ── 고정 특기사항 (2~5). 1번은 고정, 2번은 산안비로 동적 생성 ──
+# ── 특기사항 1~5. 1·3·4번은 고정, 2번은 산안비, 5번은 발주정보로 동적 생성 ──
 SPCTH_WASTE = "폐기물 물량 5ton이상 예상 시 사전신고 필수"                    # 1
 SPCTH_SHE = "SHE/기본안전수칙/시방서 준수(설계변경 시 협의요청 필수)"          # 3
-SPCTH_SUBMIT = "공사서류 제출기한 준수(준공일로부터 10일)"                     # 4
-SPCTH_REJECT = "준공서류 3회 반려 시 차기입찰 제한"                           # 5
+SPCTH_SUBMIT_REJECT = ("공사서류 제출기한 준수(준공일로부터 10일), "
+                       "준공서류 3회 반려 시 차기입찰 제한")                   # 4 (기존 4·5 통합)
+ROAD_CHOICES = ("ASP", "CONC")
 
 GYGUB = "20"
 
@@ -61,13 +66,33 @@ def _fmt_date(x):
     return str(x).strip().replace("-", ".").replace("/", ".")
 
 
-def _work_summary(length):
-    """공사개요 문자열: "PE 63A {연장}M 인입공급관" (연장은 정수 M)."""
+def _work_summary(length, plp=False):
+    """공사개요 문자열: "PE 63A {연장}M 인입공급관(기존관 PLP|PE)" (연장은 정수 M).
+
+    기존관은 PE 아니면 PLP 이므로 plp(bool)로 판정한다.
+    (준공서류 검토 프로그램이 발주서에서 기존관 재질을 읽어 가는 용도)
+    """
     try:
         n = int(float(str(length)))
     except Exception:
         n = length
-    return "PE 63A %sM 인입공급관" % n
+    pipe = "PLP" if plp else "PE"
+    return "PE 63A %sM 인입공급관(기존관 %s)" % (n, pipe)
+
+
+def _order_info_line(road, private_land, occupancy_exempt):
+    """특기사항 5번(발주정보) 문자열.
+
+    road             : "ASP" / "CONC"
+    private_land     : 사유지 여부 → 점용료 "사유지", 신청수수료 "미포함"
+    occupancy_exempt : (공용지일 때) 점용료 면제 여부 → "면제" / "부과". 신청수수료는 "포함"
+                       (ZMEC0210 규칙: 공용지면 면제여도 신청수수료 291509 는 유지)
+    """
+    if private_land:
+        occ, submit = "사유지", "미포함"
+    else:
+        occ, submit = ("면제" if occupancy_exempt else "부과"), "포함"
+    return "도로재질 : %s / 점용료 : %s / 신청수수료 : %s" % (road, occ, submit)
 
 
 def _dismiss_info_popup(session):
@@ -97,7 +122,8 @@ def _read_status(session):
 
 
 def create_purchase_order(session, gongsa_no, length, safety_cost,
-                          start_date, end_date, skip_tsrm=True):
+                          start_date, end_date, skip_tsrm=True, plp=False,
+                          road=None, private_land=False, sigun_code=None, cfg=None):
     """ZREC0208 로 공사발주서를 작성(+TSRM 발송)한다.
 
     인자:
@@ -108,9 +134,25 @@ def create_purchase_order(session, gongsa_no, length, safety_cost,
         start_date  : 공사기간 시작 ("YYYY-MM-DD" 등)
         end_date    : 공사기간 종료
         skip_tsrm   : True 면 TSRM 발송(btn38) 생략(테스트/건너뜀). False 면 실제 발송.
+        plp         : 기존관 PLP 여부(bool) → 공사개요 "(기존관 PLP)"/"(기존관 PE)"
+        road        : 도로재질 "ASP"/"CONC" → 특기사항 5번 (필수. 없으면 SAP 입력 전 오류)
+        private_land: 사유지 여부 → 특기사항 5번 점용료/신청수수료
+        sigun_code  : 시/군 코드 → 점용료 면제 판정(ZMEC0210 과 동일 규칙)
+        cfg         : ConfigManager (없으면 새로 생성) — 면제 판정용
     반환:
         처리 후 상태바 메시지(str) 또는 None.
     """
+    # 0) 특기사항 5번(발주정보) 준비 — SAP 화면을 건드리기 전에 값 검증
+    road = str(road or "").strip().upper()
+    if road not in ROAD_CHOICES:
+        raise ValueError("도로재질 값이 올바르지 않습니다(ASP/CONC 필요): %r" % road)
+    if private_land:
+        occupancy_exempt = None
+    else:
+        cfg = cfg or ConfigManager()
+        occupancy_exempt = cfg.is_occupancy_exempt(sigun_code, int(float(str(length))))
+    info_line = _order_info_line(road, private_land, occupancy_exempt)
+
     # 1) 진입 → 발주구분20 + 공사번호 → 조회
     connector.go_tcode(session, "ZREC0208")
     session.findById(SEL_GYGUB).text = GYGUB
@@ -129,12 +171,12 @@ def create_purchase_order(session, gongsa_no, length, safety_cost,
     # 4) 작성 화면 입력
     session.findById(FLD_SGSYMD).text = _fmt_date(start_date)
     session.findById(FLD_EGSYMD).text = _fmt_date(end_date)
-    session.findById(FLD_GEYO).text = _work_summary(length)
+    session.findById(FLD_GEYO).text = _work_summary(length, plp)
     session.findById(FLD_SPCTH % 1).text = SPCTH_WASTE
     session.findById(FLD_SPCTH % 2).text = "산업안전보건관리비 : %s원(VAT 별도)" % safety_cost
     session.findById(FLD_SPCTH % 3).text = SPCTH_SHE
-    session.findById(FLD_SPCTH % 4).text = SPCTH_SUBMIT
-    session.findById(FLD_SPCTH % 5).text = SPCTH_REJECT
+    session.findById(FLD_SPCTH % 4).text = SPCTH_SUBMIT_REJECT
+    session.findById(FLD_SPCTH % 5).text = info_line
 
     # 5) 저장 → 예
     session.findById(BTN_SAVE).press()
