@@ -15,7 +15,8 @@
              1. 폐기물 물량 5ton이상 예상 시 사전신고 필수
              2. 산업안전보건관리비 : {금액}원(VAT 별도)     ← ZMEC0210에서 읽은 값
              3. SHE/기본안전수칙/시방서 준수(설계변경 시 협의요청 필수)
-             4. 공사서류 제출기한 준수(준공일로부터 10일), 준공서류 3회 반려 시 차기입찰 제한
+             4. 공사서류 제출기한 준수(준공일로부터 10일)
+                ※ "준공서류 3회 반려 시 차기입찰 제한" 문구는 당분간 제외(필요 시 이 상수에 다시 추가)
              5. 도로재질 : {ASP|CONC} / 점용료 : {부과|면제|사유지} / 신청수수료 : {포함|미포함}
                 ← 발주정보 행. 준공서류 검토 프로그램이 발주서에서 읽어 가는 용도.
                   점용료·신청수수료 판정은 ZMEC0210 과 같은 규칙(사유지/면제기준)을 쓴다.
@@ -54,8 +55,7 @@ POP_YES = "wnd[1]/usr/btnSPOP-OPTION1"         # "예"
 # ── 특기사항 1~5. 1·3·4번은 고정, 2번은 산안비, 5번은 발주정보로 동적 생성 ──
 SPCTH_WASTE = "폐기물 물량 5ton이상 예상 시 사전신고 필수"                    # 1
 SPCTH_SHE = "SHE/기본안전수칙/시방서 준수(설계변경 시 협의요청 필수)"          # 3
-SPCTH_SUBMIT_REJECT = ("공사서류 제출기한 준수(준공일로부터 10일), "
-                       "준공서류 3회 반려 시 차기입찰 제한")                   # 4 (기존 4·5 통합)
+SPCTH_SUBMIT = "공사서류 제출기한 준수(준공일로부터 10일)"                     # 4
 ROAD_CHOICES = ("ASP", "CONC")
 
 GYGUB = "20"
@@ -175,7 +175,7 @@ def create_purchase_order(session, gongsa_no, length, safety_cost,
     session.findById(FLD_SPCTH % 1).text = SPCTH_WASTE
     session.findById(FLD_SPCTH % 2).text = "산업안전보건관리비 : %s원(VAT 별도)" % safety_cost
     session.findById(FLD_SPCTH % 3).text = SPCTH_SHE
-    session.findById(FLD_SPCTH % 4).text = SPCTH_SUBMIT_REJECT
+    session.findById(FLD_SPCTH % 4).text = SPCTH_SUBMIT
     session.findById(FLD_SPCTH % 5).text = info_line
 
     # 5) 저장 → 예

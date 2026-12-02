@@ -55,7 +55,7 @@ def main():
     print(" 특기사항1  :", zrec0208.SPCTH_WASTE)
     print(" 특기사항2  :", "산업안전보건관리비 : %s원(VAT 별도)" % SAFETY_COST)
     print(" 특기사항3  :", zrec0208.SPCTH_SHE)
-    print(" 특기사항4  :", zrec0208.SPCTH_SUBMIT_REJECT)
+    print(" 특기사항4  :", zrec0208.SPCTH_SUBMIT)
     print(" 특기사항5  :", zrec0208._order_info_line(ROAD, PRIVATE_LAND, exempt))
     print("-" * 50)
 
