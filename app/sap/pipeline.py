@@ -21,9 +21,9 @@
     permit     : 허가청 코드 (ZREC0100). 사유지면 "" (빈값 → 허가청 칸 미입력)
     private_land : 사유지 여부(bool). True 면 ZMEC0210 점용료 2줄 모두 제외
     dig        : 굴착허가 "1"(대상)/"2"(비대상) (ZREC0100)
-    road       : 도로재질 "ASP"/"CONC" (ZMEC0210)
+    road       : 도로재질 "ASP"/"CONC" (ZMEC0210, ZREC0208 특기사항 5번)
     length     : 연장(m) (ZMEC0210 자재·수량, ZREC0208 공사개요)
-    plp        : 기존관 PLP 여부(bool) (ZMEC0210)
+    plp        : 기존관 PLP 여부(bool) (ZMEC0210, ZREC0208 공사개요 "기존관 PLP/PE")
     vendor     : 시공업체 코드 (ZREC2030)
     gu_name    : 구간명 (ZREC2040 목적 자동생성)
     start      : 공사기간 시작 "YYYY-MM-DD" (ZREC2040·ZREC0208)
@@ -113,10 +113,12 @@ def run_one(session, work, on_progress=None):
         session, gongsa_no, work["gu_name"], work["start"], work["end"],
         work.get("echk", False)))
 
-    # 6) 공사발주서 작성/발송 (연장·산안비 사용)
+    # 6) 공사발주서 작성/발송 (연장·산안비·기존관 PLP·도로재질·점용료 판정 사용)
     message = step("ZREC0208", lambda: zrec0208.create_purchase_order(
         session, gongsa_no, work["length"], safety, work["start"], work["end"],
-        work.get("skip_tsrm", True)))
+        work.get("skip_tsrm", True), plp=work.get("plp", False),
+        road=work["road"], private_land=work.get("private_land", False),
+        sigun_code=work.get("sigun")))
 
     return {"gongsa_no": gongsa_no, "safety": safety, "message": message}
 
