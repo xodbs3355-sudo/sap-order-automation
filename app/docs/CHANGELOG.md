@@ -11,6 +11,17 @@
 
 ---
 
+## [1.3.0] - 2026-12-03
+### 추가
+- 설치 파일(.exe) 자동 배포: GitHub Actions(Windows)가 PyInstaller + Inno Setup 으로 설치 파일을 만들어 Releases "latest"에 올림. main 에서 `app/version.json` 이 바뀐 푸시일 때만 빌드.
+  - 설치 위치: 사용자 폴더(%LOCALAPPDATA%\Programs, 관리자 권한 불필요). 업데이트 설치 때 `app\config\settings.json`(단가표 등)은 덮어쓰지 않음.
+  - 아이콘(`app/gui/assets/app.ico`), 경로 기준 모듈(`app/paths.py`), exe 전용 실행 모드(`--splash`, `--selftest`).
+### 변경
+- 버전 관리 위치: `app/config/settings.json` → `app/version.json` (설치형 업데이트 때 단가표는 보존하고 버전만 갱신하기 위함).
+- 1.2.0~1.2.2 변경(발주서 공사개요 기존관 재질, 특기사항 5번 발주정보)이 포함된 첫 설치 파일.
+
+---
+
 ## [1.2.2] - 2026-12-02
 ### 수정
 - 특기사항 5번(발주정보) 표기 변경 — 준공서류 검토 프로그램이 그대로 읽어 자동입력.
