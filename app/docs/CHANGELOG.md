@@ -11,6 +11,10 @@
 
 ---
 
+## [1.3.1] - 2026-12-03
+### 변경
+- 발주서 특기사항 4번 문구에 준공서류 검토프로그램 사용 안내 추가 → `공사서류 제출기한 준수(준공일로부터 10일) * 검토프로그램 사용` (`zrec0208.py`의 `SPCTH_SUBMIT`)
+
 ## [1.3.0] - 2026-12-03
 ### 추가
 - 설치 파일(.exe) 자동 배포: GitHub Actions(Windows)가 PyInstaller + Inno Setup 으로 설치 파일을 만들어 Releases "latest"에 올림. main 에서 `app/version.json` 이 바뀐 푸시일 때만 빌드.

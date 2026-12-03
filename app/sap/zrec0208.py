@@ -57,7 +57,7 @@ POP_YES = "wnd[1]/usr/btnSPOP-OPTION1"         # "예"
 # ── 특기사항 1~5. 1·3·4번은 고정, 2번은 산안비, 5번은 발주정보로 동적 생성 ──
 SPCTH_WASTE = "폐기물 물량 5ton이상 예상 시 사전신고 필수"                    # 1
 SPCTH_SHE = "SHE/기본안전수칙/시방서 준수(설계변경 시 협의요청 필수)"          # 3
-SPCTH_SUBMIT = "공사서류 제출기한 준수(준공일로부터 10일)"                     # 4
+SPCTH_SUBMIT = "공사서류 제출기한 준수(준공일로부터 10일) * 검토프로그램 사용"   # 4
 ROAD_CHOICES = ("ASP", "CONC")
 
 GYGUB = "20"
