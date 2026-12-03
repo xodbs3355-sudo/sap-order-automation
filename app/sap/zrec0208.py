@@ -15,8 +15,11 @@
              1. 폐기물 물량 5ton이상 예상 시 사전신고 필수
              2. 산업안전보건관리비 : {금액}원(VAT 별도)     ← ZMEC0210에서 읽은 값
              3. SHE/기본안전수칙/시방서 준수(설계변경 시 협의요청 필수)
-             4. 공사서류 제출기한 준수(준공일로부터 10일), 준공서류 3회 반려 시 차기입찰 제한
-             5. 도로재질 : {ASP|CONC} / 점용료 : {부과|면제|사유지} / 신청수수료 : {포함|미포함}
+             4. 공사서류 제출기한 준수(준공일로부터 10일)
+                ※ "준공서류 3회 반려 시 차기입찰 제한" 문구는 당분간 제외(필요 시 이 상수에 다시 추가)
+             5. 도로재질 : {ASP|ASP 外} / 점용료 : {금액}원 / 신청수수료 : {포함|미포함}
+                도로재질은 발주 단가 기준(ASP / ASP 外 — CON'C·보도블럭·사리도 등 모두 ASP 外)
+                점용료 금액 = 면제 판정금액(연장×개착폭×30일×일단가). 면제 → "0원(면제)", 사유지 → "0원(사유지)"
                 ← 발주정보 행. 준공서류 검토 프로그램이 발주서에서 읽어 가는 용도.
                   점용료·신청수수료 판정은 ZMEC0210 과 같은 규칙(사유지/면제기준)을 쓴다.
     5. 저장(tbar[1]/btn[13]) → "예"
@@ -54,8 +57,7 @@ POP_YES = "wnd[1]/usr/btnSPOP-OPTION1"         # "예"
 # ── 특기사항 1~5. 1·3·4번은 고정, 2번은 산안비, 5번은 발주정보로 동적 생성 ──
 SPCTH_WASTE = "폐기물 물량 5ton이상 예상 시 사전신고 필수"                    # 1
 SPCTH_SHE = "SHE/기본안전수칙/시방서 준수(설계변경 시 협의요청 필수)"          # 3
-SPCTH_SUBMIT_REJECT = ("공사서류 제출기한 준수(준공일로부터 10일), "
-                       "준공서류 3회 반려 시 차기입찰 제한")                   # 4 (기존 4·5 통합)
+SPCTH_SUBMIT = "공사서류 제출기한 준수(준공일로부터 10일)"                     # 4
 ROAD_CHOICES = ("ASP", "CONC")
 
 GYGUB = "20"
@@ -80,19 +82,26 @@ def _work_summary(length, plp=False):
     return "PE 63A %sM 인입공급관(기존관 %s)" % (n, pipe)
 
 
-def _order_info_line(road, private_land, occupancy_exempt):
+def _order_info_line(road, private_land, occupancy_exempt, occupancy_fee=None):
     """특기사항 5번(발주정보) 문자열.
 
-    road             : "ASP" / "CONC"
+    road             : "ASP" / "CONC" → 표기는 "ASP" / "ASP 外"
     private_land     : 사유지 여부 → 점용료 "사유지", 신청수수료 "미포함"
-    occupancy_exempt : (공용지일 때) 점용료 면제 여부 → "면제" / "부과". 신청수수료는 "포함"
+    occupancy_exempt : (공용지일 때) 점용료 면제 여부. 신청수수료는 "포함"
+    occupancy_fee    : (공용지·부과일 때) 발주 프로그램이 계산한 점용료 금액(원) → "20,250원"
+                       면제 → "0원(면제)", 사유지 → "0원(사유지)"
                        (ZMEC0210 규칙: 공용지면 면제여도 신청수수료 291509 는 유지)
     """
     if private_land:
-        occ, submit = "사유지", "미포함"
+        occ, submit = "0원(사유지)", "미포함"
+    elif occupancy_exempt:
+        occ, submit = "0원(면제)", "포함"
     else:
-        occ, submit = ("면제" if occupancy_exempt else "부과"), "포함"
-    return "도로재질 : %s / 점용료 : %s / 신청수수료 : %s" % (road, occ, submit)
+        if occupancy_fee is None:
+            raise ValueError("점용료 부과인데 금액이 없습니다.")
+        occ, submit = "%s원" % format(int(occupancy_fee), ","), "포함"
+    road_txt = "ASP" if road == "ASP" else "ASP 外"
+    return "도로재질 : %s / 점용료 : %s / 신청수수료 : %s" % (road_txt, occ, submit)
 
 
 def _dismiss_info_popup(session):
@@ -147,11 +156,13 @@ def create_purchase_order(session, gongsa_no, length, safety_cost,
     if road not in ROAD_CHOICES:
         raise ValueError("도로재질 값이 올바르지 않습니다(ASP/CONC 필요): %r" % road)
     if private_land:
-        occupancy_exempt = None
+        occupancy_exempt, occupancy_fee = None, None
     else:
         cfg = cfg or ConfigManager()
-        occupancy_exempt = cfg.is_occupancy_exempt(sigun_code, int(float(str(length))))
-    info_line = _order_info_line(road, private_land, occupancy_exempt)
+        n = int(float(str(length)))
+        occupancy_exempt = cfg.is_occupancy_exempt(sigun_code, n)
+        occupancy_fee = cfg.occupancy_fee(sigun_code, n)
+    info_line = _order_info_line(road, private_land, occupancy_exempt, occupancy_fee)
 
     # 1) 진입 → 발주구분20 + 공사번호 → 조회
     connector.go_tcode(session, "ZREC0208")
@@ -175,7 +186,7 @@ def create_purchase_order(session, gongsa_no, length, safety_cost,
     session.findById(FLD_SPCTH % 1).text = SPCTH_WASTE
     session.findById(FLD_SPCTH % 2).text = "산업안전보건관리비 : %s원(VAT 별도)" % safety_cost
     session.findById(FLD_SPCTH % 3).text = SPCTH_SHE
-    session.findById(FLD_SPCTH % 4).text = SPCTH_SUBMIT_REJECT
+    session.findById(FLD_SPCTH % 4).text = SPCTH_SUBMIT
     session.findById(FLD_SPCTH % 5).text = info_line
 
     # 5) 저장 → 예

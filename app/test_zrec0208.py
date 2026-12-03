@@ -47,16 +47,17 @@ def main():
         return 1
 
     # 미리보기(SAP 없이도 확인): 공사개요/특기사항 1~5가 어떻게 만들어지는지
-    exempt = None
+    exempt, fee = None, None
     if not PRIVATE_LAND:
         from config_manager import ConfigManager
         exempt = ConfigManager().is_occupancy_exempt(SIGUN_CODE, LENGTH)
+        fee = ConfigManager().occupancy_fee(SIGUN_CODE, LENGTH)
     print(" 공사개요   :", zrec0208._work_summary(LENGTH, PLP))
     print(" 특기사항1  :", zrec0208.SPCTH_WASTE)
     print(" 특기사항2  :", "산업안전보건관리비 : %s원(VAT 별도)" % SAFETY_COST)
     print(" 특기사항3  :", zrec0208.SPCTH_SHE)
-    print(" 특기사항4  :", zrec0208.SPCTH_SUBMIT_REJECT)
-    print(" 특기사항5  :", zrec0208._order_info_line(ROAD, PRIVATE_LAND, exempt))
+    print(" 특기사항4  :", zrec0208.SPCTH_SUBMIT)
+    print(" 특기사항5  :", zrec0208._order_info_line(ROAD, PRIVATE_LAND, exempt, fee))
     print("-" * 50)
 
     # SAP 연결
