@@ -192,7 +192,7 @@ def create_design_budget(session, gongsa_no, road_material, length, plp=False,
 
     점용료 처리 규칙:
         · 사유지            → 점용료·신청수수료 둘 다 제외
-        · 공용지·면제        → 판정금액 ≤ 면제기준 이면 점용료(261501)만 제외, 신청수수료(291509)는 유지
+        · 공용지·면제        → 판정금액 < 면제기준(미만) 이면 점용료(261501)만 제외, 신청수수료(291509)는 유지
         · 공용지·부과        → 점용료(수량=연장×점용일수) + 신청수수료 둘 다 입력
     """
     cfg = cfg or ConfigManager()
@@ -215,7 +215,7 @@ def create_design_budget(session, gongsa_no, road_material, length, plp=False,
     else:
         fee = cfg.occupancy_fee(sigun_code, length)            # 면제 판정금액(SAP 수량과 무관)
         if cfg.is_occupancy_exempt(sigun_code, length):
-            _occ_log("점용료 면제(판정 %s원 ≤ %s원) → 점용료 제외, 신청수수료만 입력"
+            _occ_log("점용료 면제(판정 %s원 < %s원) → 점용료 제외, 신청수수료만 입력"
                      % (format(fee, ","), format(cfg.occupancy_exempt_threshold(), ",")))
         else:
             _occ_log("점용료 부과(판정 %s원) → 점용료+신청수수료 입력" % format(fee, ","))

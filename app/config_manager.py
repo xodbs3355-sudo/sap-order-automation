@@ -297,12 +297,12 @@ class ConfigManager:
             return 0
 
     def occupancy_exempt_threshold(self):
-        """점용료 면제 기준 금액(판정금액이 이 값 이하이면 면제)."""
+        """점용료 면제 기준 금액(판정금액이 이 값 미만이면 면제)."""
         return self._occupancy().get("면제기준", 10000)
 
     def is_occupancy_exempt(self, sigun_code, length):
-        """점용료 면제 대상인지(판정금액 ≤ 면제기준). 권역 미확인이면 춘천 기준."""
-        return self.occupancy_fee(sigun_code, length) <= self.occupancy_exempt_threshold()
+        """점용료 면제 대상인지(판정금액 < 면제기준). 권역 미확인이면 춘천 기준."""
+        return self.occupancy_fee(sigun_code, length) < self.occupancy_exempt_threshold()
 
     # ── 전체 검증 ──────────────────────────────────────────────
     def validate(self):
